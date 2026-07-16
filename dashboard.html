@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <script>
+    // Kiểm tra xem trình duyệt đã có Thẻ Nhân viên (đã đăng nhập) chưa?
+    const daDangNhap = localStorage.getItem('employeeId');
+    
+    // Nếu chưa có thẻ -> Trục xuất ra trang Đăng nhập ngay lập tức!
+    if (!daDangNhap) {
+        window.location.href = 'index.html';
+    }
+    </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analytics Dashboard Siêu Cấp</title>
+    <!-- Tích hợp Tailwind CSS để làm UI -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tích hợp Chart.js để vẽ biểu đồ -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Icon FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gray-100 font-sans p-6">
+    <div class="max-w-7xl mx-auto space-y-6">
+        
+        <!-- HEADER & OMNIBAR SEARCH -->
+        <div class="bg-white p-4 rounded-xl shadow-sm flex flex-col lg:flex-row justify-between items-center gap-4 border border-gray-200">
+            <h1 class="text-2xl font-extrabold text-blue-900 min-w-max"><i class="fa-solid fa-chart-pie text-blue-600 mr-2"></i> SAP ANALYTICS</h1>
+            
+            <div class="flex-1 flex flex-col md:flex-row gap-2 w-full">
+                <div class="relative w-full">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-3.5 text-gray-400"></i>
+                    <input type="text" id="omnibar" placeholder="Tra cứu hóa đơn, khách hàng, sản phẩm, năm..." onkeyup="searchData()"
+                           class="w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block pl-10 p-2.5 transition">
+                </div>
+                <div class="flex gap-2">
+                    <input type="date" id="dateFrom" title="Từ ngày" onchange="searchData()" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg p-2.5 focus:ring-blue-500">
+                    <input type="date" id="dateTo" title="Đến ngày" onchange="searchData()" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg p-2.5 focus:ring-blue-500">
+                    <button onclick="syncSAP()" id="btn-sync" class="bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg text-sm px-4 py-2.5 transition shadow-sm whitespace-nowrap">
+                        <i class="fa-solid fa-rotate mr-1"></i> Lấy dữ liệu mới
+                    </button>
+                </div>
+            </div>
+
+            <button onclick="window.location.href='home.html'" class="bg-gray-800 hover:bg-gray-700 text-white font-bold py-2.5 px-5 rounded-lg transition min-w-max">
+                <i class="fa-solid fa-arrow-left mr-2"></i> Đặt hàng
+            </button>
+        </div>
+
+        <!-- 4 THẺ CHỈ SỐ KPI -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-200 border-l-4 border-l-emerald-500 hover:shadow-md transition">
+                <p class="text-sm font-semibold text-gray-500">TỔNG DOANH THU</p>
+                <h3 class="text-3xl font-bold text-gray-800 mt-1" id="kpi-revenue">Đang tải...</h3>
+                <p class="text-xs text-emerald-600 mt-3 font-medium bg-emerald-50 p-1 rounded inline-block"><i class="fa-solid fa-bolt"></i> Dữ liệu thật từ SAP</p>
+            </div>
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-200 border-l-4 border-l-blue-500 hover:shadow-md transition">
+                <p class="text-sm font-semibold text-gray-500">TỔNG HÓA ĐƠN</p>
+                <h3 class="text-3xl font-bold text-gray-800 mt-1" id="kpi-orders">Đang tải...</h3>
+                <p class="text-xs text-blue-600 mt-3 font-medium bg-blue-50 p-1 rounded inline-block"><i class="fa-solid fa-bolt"></i> Dữ liệu thật từ SAP</p>
+            </div>
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-200 border-l-4 border-l-purple-500 hover:shadow-md transition">
+                <p class="text-sm font-semibold text-gray-500">TỔNG KHÁCH HÀNG</p>
+                <h3 class="text-3xl font-bold text-gray-800 mt-1" id="kpi-customers">Đang tải...</h3>
+                <p class="text-xs text-purple-600 mt-3 font-medium bg-purple-50 p-1 rounded inline-block"><i class="fa-solid fa-bolt"></i> Dữ liệu thật từ SAP</p>
+            </div>
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-200 border-l-4 border-l-amber-500 hover:shadow-md transition">
+                <p class="text-sm font-semibold text-gray-500">SẢN PHẨM BÁN RA</p>
+                <h3 class="text-3xl font-bold text-gray-800 mt-1" id="kpi-products">Sẵn sàng</h3>
+                <p class="text-xs text-amber-600 mt-3 font-medium bg-amber-50 p-1 rounded inline-block"><i class="fa-solid fa-bolt"></i> Bấm Tab Sản phẩm</p>
+            </div>
+        </div>
+
+        <!-- KHU VỰC PHÂN TÍCH MÔ HÌNH KINH DOANH -->
+        <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 mt-6">
+            <h2 class="text-xl font-bold text-gray-800 mb-4"><i class="fa-solid fa-scale-balanced mr-2"></i> Kênh phân phối (ETC vs OTC)</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="business-model-stats">
+                <div class="text-center p-4 bg-gray-50 rounded-lg">Đang tải dữ liệu...</div>
+            </div>
+        </div>
+
+        <!-- KHU VỰC ĐA BIỂU ĐỒ -->
+        <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+            <div class="flex flex-col md:flex-row justify-between items-center mb-6 border-b pb-4 gap-4">
+                <!-- TABS Chuyển đổi báo cáo -->
+                <div class="flex gap-1 overflow-x-auto w-full md:w-auto">
+                    <button id="tab-revenue" onclick="changeTab('revenue')" class="bg-blue-50 text-blue-700 font-bold py-2 px-5 rounded-lg border border-blue-200 min-w-max"><i class="fa-solid fa-chart-line mr-2"></i> Doanh thu (Tháng)</button>
+                    <button id="tab-products" onclick="changeTab('products')" class="text-gray-500 hover:bg-gray-50 font-bold py-2 px-5 rounded-lg transition min-w-max"><i class="fa-solid fa-box mr-2"></i> Top 5 Sản phẩm</button>
+                    <button id="tab-customers" onclick="changeTab('customers')" class="text-gray-500 hover:bg-gray-50 font-bold py-2 px-5 rounded-lg transition min-w-max"><i class="fa-solid fa-users mr-2"></i> Top 5 Khách hàng</button>
+                </div>
+            </div>
+            <div class="w-full" style="height: 450px;">
+                <canvas id="mainChart"></canvas>
+            </div>
+        </div>
+
+        <!-- KHU VỰC BẢNG DỮ LIỆU CHI TIẾT -->
+        <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 mt-6">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-xl font-bold text-gray-800"><i class="fa-solid fa-table-list mr-2"></i> 50 Đơn Hàng Gần Nhất</h2>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left text-gray-600">
+                    <thead class="text-xs text-gray-700 uppercase bg-gray-50 border-b">
+                        <tr>
+                            <th scope="col" class="px-4 py-4">Mã ĐH</th>
+                            <th scope="col" class="px-4 py-4">Ngày lập</th>
+                            <th scope="col" class="px-4 py-4">Khách hàng</th>
+                            <th scope="col" class="px-4 py-4">Người Bán</th>
+                            <th scope="col" class="px-4 py-4 text-center">Kênh</th>
+                            <th scope="col" class="px-4 py-4 text-center">Trạng thái</th>
+                            <th scope="col" class="px-4 py-4 text-right">Tiền Hàng</th>
+                            <th scope="col" class="px-4 py-4 text-right">Thuế</th>
+                            <th scope="col" class="px-4 py-4 text-right">Tổng tiền</th>
+                            <th scope="col" class="px-4 py-4 text-center">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-body">
+                        <tr><td colspan="10" class="text-center py-4">Đang tải dữ liệu từ SAP...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+<script>
+    let myChart = null;
+    let globalDashboardData = null; 
+
+    // Khởi tạo biểu đồ trống
+    const ctx = document.getElementById('mainChart').getContext('2d');
+    myChart = new Chart(ctx, {
+        type: 'bar',
+        data: { labels: [], datasets: [] },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            animation: { duration: 500 }
+        }
+    });
+
+    // Hàm render bảng hóa đơn
+    function renderTable(orders) {
+        const tableBody = document.getElementById('table-body');
+        tableBody.innerHTML = ''; 
+        if (!orders || orders.length === 0) {
+            tableBody.innerHTML = '<tr><td colspan="10" class="text-center py-8 text-gray-500 font-medium">Không tìm thấy kết quả nào.</td></tr>';
+            return;
+        }
+        
+        orders.forEach(order => {
+            // ĐÃ FIX: 01 = ETC, 02 = OTC
+            let businessModel = "Khác";
+            let modelColor = "bg-gray-100 text-gray-800";
+            if (order.DistributionChannel === "01" || order.DistributionChannel === "1") {
+                businessModel = "ETC "; 
+                modelColor = "bg-purple-100 text-purple-800";
+            } else if (order.DistributionChannel === "02" || order.DistributionChannel === "2") {
+                businessModel = "OTC "; 
+                modelColor = "bg-blue-100 text-blue-800";
+            }
+            
+            // Xử lý màu sắc xịn xò cho Trạng Thái Đơn Hàng (Status)
+            let statusColor = "bg-gray-100 text-gray-800";
+            let oStatus = order.OrderStatus || 'Unknown';
+            
+            // FIX: Ép kiểu giao diện cho các đơn cũ chưa được update database
+            if (oStatus.includes("Approval not Necessary")) oStatus = "Đã duyệt / Đang xử lý";
+
+            if (oStatus.includes("Hoàn thành") || oStatus.includes("Đã đóng")) {
+                statusColor = "bg-emerald-100 text-emerald-800 border border-emerald-200";
+            } else if (oStatus.includes("Đang xử lý") || oStatus.includes("Chờ duyệt") || oStatus.includes("In Process")) {
+                statusColor = "bg-amber-100 text-amber-800 border border-amber-200";
+            } else if (oStatus.includes("hủy") || oStatus.includes("Cancel")) {
+                statusColor = "bg-red-100 text-red-800 border border-red-200";
+            } else if (oStatus.includes("soạn thảo")) {
+                statusColor = "bg-blue-100 text-blue-800 border border-blue-200";
+            }
+
+            const row = `<tr class="bg-white border-b hover:bg-gray-50 transition">
+                <td class="px-4 py-4 font-bold text-blue-600">${order.OrderID}</td>
+                <td class="px-4 py-4">${new Date(order.PostingDate).toLocaleDateString('vi-VN')}</td>
+                <td class="px-4 py-4 font-medium text-gray-900">${order.AccountName || order.CustomerName || 'Không rõ'}</td>
+                <td class="px-4 py-4 text-gray-600">${order.EmployeeName || '-'}</td>
+                <td class="px-4 py-4 text-center"><span class="text-xs font-bold px-2 py-1 rounded ${modelColor}">${businessModel}</span></td>
+                
+                <td class="px-4 py-4 text-center"><span class="text-xs font-bold px-2 py-1 rounded whitespace-nowrap shadow-sm ${statusColor}">${oStatus}</span></td>
+                <td class="px-4 py-4 font-bold text-gray-700 text-right whitespace-nowrap">${Number(order.NetValue || 0).toLocaleString('vi-VN')} ₫</td>
+                <td class="px-4 py-4 font-medium text-red-500 text-right whitespace-nowrap">${Number(order.TaxAmount || 0).toLocaleString('vi-VN')} ₫</td>
+                <td class="px-4 py-4 font-bold text-emerald-600 text-right whitespace-nowrap">${Number(order.TotalRevenue).toLocaleString('vi-VN')} ₫</td>
+                
+                <td class="px-4 py-4 text-center">
+                    <a href="order-detail.html?id=${order.OrderID}" class="text-white bg-blue-600 hover:bg-blue-700 font-medium rounded-lg text-xs px-3 py-1.5 whitespace-nowrap shadow-sm transition"><i class="fa-solid fa-eye mr-1"></i>Chi tiết</a>
+                </td>
+            </tr>`;
+            tableBody.insertAdjacentHTML('beforeend', row);
+        });
+    }
+
+    async function loadRealData() {
+        try {
+            const response = await fetch('http://127.0.0.1:3000/api/dashboard', {
+                method: 'GET',
+                headers: {
+                    'role': localStorage.getItem('role'),
+                    'employeeid': localStorage.getItem('employeeId')
+                }
+            });
+            const data = await response.json();
+            
+            if(data.success) {
+                globalDashboardData = data; 
+                
+                // Bơm số liệu thật vào thẻ KPI
+                document.getElementById('kpi-revenue').innerHTML = `${Number(data.kpis.TotalRevenue).toLocaleString('vi-VN')} <span class="text-lg">₫</span>`;
+                document.getElementById('kpi-orders').innerHTML = `${data.kpis.TotalOrders} <span class="text-lg">Đơn</span>`;
+                document.getElementById('kpi-customers').innerHTML = `${data.kpis.TotalCustomers} <span class="text-lg">Khách</span>`;
+
+                // Cập nhật Bảng Dữ liệu Hóa đơn
+                renderTable(data.recentOrders);
+                
+                // ĐÃ FIX: Gom nhóm và cộng dồn Kênh phân phối
+                let aggregatedBM = {
+                    "ETC": { revenue: 0, orders: 0 },
+                    "OTC": { revenue: 0, orders: 0 },
+                    "Khác": { revenue: 0, orders: 0 }
+                };
+
+                // Phân loại và cộng dồn tiền
+                data.businessModelData.forEach(bm => {
+                    let type = "Khác";
+                    if (bm.DistributionChannel === "01" || bm.DistributionChannel === "1") type = "ETC";
+                    else if (bm.DistributionChannel === "02" || bm.DistributionChannel === "2") type = "OTC";
+                    
+                    aggregatedBM[type].revenue += Number(bm.TotalRevenue || 0);
+                    aggregatedBM[type].orders += Number(bm.TotalOrders || 0);
+                });
+
+                // Vẽ ra giao diện (chỉ vẽ hộp nào có số liệu > 0)
+                let bmHtml = '';
+                ["ETC", "OTC", "Khác"].forEach(title => {
+                    let stat = aggregatedBM[title];
+                    if (stat.orders > 0) {
+                        let color = title === "ETC" ? "text-purple-600" : (title === "OTC" ? "text-blue-600" : "text-gray-500");
+                        bmHtml += `<div class="p-4 border rounded-lg bg-white shadow-sm">
+                            <h4 class="text-lg font-extrabold ${color}">${title}</h4>
+                            <div class="flex justify-between mt-2">
+                                <span class="text-gray-500 text-sm">Tổng Doanh thu:</span>
+                                <span class="font-bold text-emerald-600">${stat.revenue.toLocaleString('vi-VN')} ₫</span>
+                            </div>
+                            <div class="flex justify-between mt-1">
+                                <span class="text-gray-500 text-sm">Tổng Đơn Hàng:</span>
+                                <span class="font-bold text-gray-800">${stat.orders} đơn</span>
+                            </div>
+                        </div>`;
+                    }
+                });
+                document.getElementById('business-model-stats').innerHTML = bmHtml || 'Chưa có dữ liệu phân tích';
+
+                // Khởi chạy tab Doanh thu (Mặc định)
+                changeTab('revenue');
+            }
+        } catch(err) {
+            console.error("Lỗi tải dữ liệu", err);
+            document.getElementById('table-body').innerHTML = '<tr><td colspan="10" class="text-center py-4 text-red-500 font-bold">Lỗi kết nối Máy chủ. Vui lòng kiểm tra Node.js</td></tr>';
+        }
+    }
+
+    // Hàm chuyển đổi Tab Biểu đồ
+    function changeTab(tabName) {
+        if (!globalDashboardData) return;
+
+        ['revenue', 'products', 'customers'].forEach(t => {
+            document.getElementById('tab-' + t).className = "text-gray-500 hover:bg-gray-50 font-bold py-2 px-5 rounded-lg transition min-w-max";
+        });
+        document.getElementById('tab-' + tabName).className = "bg-blue-50 text-blue-700 font-bold py-2 px-5 rounded-lg border border-blue-200 shadow-sm min-w-max";
+
+        if (tabName === 'revenue') {
+            myChart.data = {
+                labels: globalDashboardData.chartData.map(i => i.MonthLabel),
+                datasets: [{ label: 'Doanh thu (VNĐ)', data: globalDashboardData.chartData.map(i => i.MonthlyRevenue), backgroundColor: '#2563eb', borderRadius: 6 }]
+            };
+        } else if (tabName === 'products') {
+            myChart.data = {
+                labels: globalDashboardData.productData.map(i => i.ProductName || 'Sản phẩm X'),
+                datasets: [{ label: 'Số lượng bán ra', data: globalDashboardData.productData.map(i => i.TotalQuantity), backgroundColor: '#f59e0b', borderRadius: 6 }]
+            };
+        } else if (tabName === 'customers') {
+            myChart.data = {
+                labels: globalDashboardData.customerData.map(i => i.CustomerName),
+                datasets: [{ label: 'Tổng Hóa Đơn', data: globalDashboardData.customerData.map(i => i.TotalOrders), backgroundColor: '#a855f7', borderRadius: 6 }]
+            };
+        }
+        myChart.update();
+    }
+
+    let searchTimeout = null;
+    function searchData() {
+        clearTimeout(searchTimeout);
+        searchTimeout = setTimeout(async () => {
+            let kw = document.getElementById('omnibar').value.trim();
+            let parts = kw.split('/');
+            if (parts.length > 1) {
+                kw = parts.map(p => (p.length === 1 && !isNaN(p)) ? '0' + p : p).join('/');
+            }
+            let dateFrom = document.getElementById('dateFrom').value;
+            let dateTo = document.getElementById('dateTo').value;
+            let url = `http://127.0.0.1:3000/api/search?q=${encodeURIComponent(kw)}`;
+            if(dateFrom) url += `&from=${dateFrom}`;
+            if(dateTo) url += `&to=${dateTo}`;
+            const res = await fetch(url, {
+                method: 'GET',
+                headers: {
+                    'role': localStorage.getItem('role'),
+                    'employeeid': localStorage.getItem('employeeId')
+                }
+            });
+            const data = await res.json();
+            if(data.success) renderTable(data.results);
+        }, 500);
+    }
+
+    async function syncSAP() {
+        const btn = document.getElementById('btn-sync');
+        const icon = btn.innerHTML;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Đang tải...';
+        btn.disabled = true;
+        try {
+            const res = await fetch('http://127.0.0.1:3000/api/sync-sap');
+            const data = await res.json();
+            if(data.success) {
+                alert('Thành công! Đã đồng bộ dữ liệu mới nhất từ SAP.');
+                loadRealData();
+            } else {
+                alert('Có lỗi xảy ra: ' + data.message);
+            }
+        } catch(e) {
+            alert('Lỗi kết nối máy chủ!');
+        }
+        btn.innerHTML = icon;
+        btn.disabled = false;
+    }
+
+    loadRealData();
+</script>
+
+<!-- CHATBOT WIDGET -->
+<div id="chat-widget" class="fixed bottom-6 right-6 z-50 flex flex-col items-end">
+    <!-- Nút mở chat -->
+    <button id="chat-toggle" onclick="toggleChat()" class="bg-blue-600 hover:bg-blue-700 text-white rounded-full w-14 h-14 flex items-center justify-center shadow-lg transition-transform hover:scale-105">
+        <i class="fa-solid fa-message text-2xl"></i>
+    </button>
+    
+    <!-- Cửa sổ chat (mặc định ẩn) -->
+    <div id="chat-window" class="hidden bg-white w-80 sm:w-96 rounded-2xl shadow-2xl border border-gray-200 mt-4 flex-col overflow-hidden transition-all duration-300 transform scale-95 origin-bottom-right" style="height: 500px; margin-bottom: 70px; position: absolute; bottom: 0;">
+        <!-- Header -->
+        <div class="bg-blue-600 p-4 text-white flex justify-between items-center">
+            <div class="flex items-center gap-2">
+                <i class="fa-solid fa-robot text-xl"></i>
+                <div>
+                    <h3 class="font-bold text-sm">ChatBox</h3>
+                    <p class="text-xs text-blue-200">Luôn sẵn sàng hỗ trợ</p>
+                </div>
+            </div>
+            <button onclick="toggleChat()" class="text-white hover:text-gray-200"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        
+        <!-- Messages Area -->
+        <div id="chat-messages" class="flex-1 p-4 overflow-y-auto bg-gray-50 flex flex-col gap-3 text-sm">
+            <div class="flex gap-2 items-end">
+                <div class="bg-gray-200 text-gray-800 p-3 rounded-2xl rounded-bl-none max-w-[80%]">
+                    Xin chào! Tôi là Trợ lý AI. Tôi có thể giúp gì cho bạn hôm nay?
+                </div>
+            </div>
+        </div>
+        
+        <!-- Input Area -->
+        <div class="p-3 bg-white border-t border-gray-200 flex gap-2 items-center">
+            <input type="text" id="chat-input" placeholder="Hỏi tôi bất cứ điều gì..." class="flex-1 bg-gray-100 border-none focus:ring-0 rounded-full px-4 py-2 text-sm" onkeypress="if(event.key === 'Enter') sendChatMessage()">
+            <button onclick="sendChatMessage()" class="bg-blue-600 hover:bg-blue-700 text-white rounded-full w-9 h-9 flex items-center justify-center transition-colors">
+                <i class="fa-solid fa-paper-plane"></i>
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let chatHistory = [];
+
+    function toggleChat() {
+        const chatWindow = document.getElementById('chat-window');
+        if (chatWindow.classList.contains('hidden')) {
+            chatWindow.classList.remove('hidden');
+            chatWindow.classList.add('flex');
+            setTimeout(() => chatWindow.classList.remove('scale-95', 'opacity-0'), 10);
+            document.getElementById('chat-input').focus();
+        } else {
+            chatWindow.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                chatWindow.classList.add('hidden');
+                chatWindow.classList.remove('flex');
+            }, 300);
+        }
+    }
+
+    async function sendChatMessage() {
+        const input = document.getElementById('chat-input');
+        const message = input.value.trim();
+        if (!message) return;
+        
+        // Thêm tin nhắn của người dùng vào UI
+        addMessageToUI(message, 'user');
+        input.value = '';
+        input.disabled = true;
+        
+        // Hiển thị "Đang gõ..."
+        const typingId = 'typing-' + Date.now();
+        addTypingIndicator(typingId);
+        
+        try {
+            const role = localStorage.getItem('role');
+            const employeeId = localStorage.getItem('employeeId');
+            
+            const response = await fetch('http://127.0.0.1:3000/api/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message, history: chatHistory, role, employeeId })
+            });
+            
+            const data = await response.json();
+            document.getElementById(typingId).remove();
+            
+            if (data.success) {
+                addMessageToUI(data.reply, 'ai');
+                chatHistory.push({ role: "user", parts: [{ text: message }] });
+                chatHistory.push({ role: "model", parts: [{ text: data.reply }] });
+            } else {
+                addMessageToUI("Lỗi: " + data.message, 'error');
+            }
+        } catch (err) {
+            document.getElementById(typingId).remove();
+            addMessageToUI("Không thể kết nối đến máy chủ AI.", 'error');
+        }
+        
+        input.disabled = false;
+        input.focus();
+    }
+    
+    function addMessageToUI(text, sender) {
+        const messagesDiv = document.getElementById('chat-messages');
+        const div = document.createElement('div');
+        div.className = 'flex gap-2 items-end ' + (sender === 'user' ? 'justify-end' : '');
+        
+        let innerHtml = '';
+        if (sender === 'user') {
+            innerHtml = `<div class="bg-blue-600 text-white p-3 rounded-2xl rounded-br-none max-w-[80%]">${text.replace(/\\n/g, '<br>')}</div>`;
+        } else if (sender === 'error') {
+            innerHtml = `<div class="bg-red-100 text-red-800 p-3 rounded-2xl rounded-bl-none max-w-[80%] text-xs font-medium"><i class="fa-solid fa-triangle-exclamation mr-1"></i> ${text}</div>`;
+        } else {
+            let formattedText = text.replace(/\\*\\*(.*?)\\*\\*/g, '<b>$1</b>').replace(/\\n/g, '<br>');
+            innerHtml = `<div class="bg-gray-200 text-gray-800 p-3 rounded-2xl rounded-bl-none max-w-[80%]">${formattedText}</div>`;
+        }
+        
+        div.innerHTML = innerHtml;
+        messagesDiv.appendChild(div);
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+    
+    function addTypingIndicator(id) {
+        const messagesDiv = document.getElementById('chat-messages');
+        const div = document.createElement('div');
+        div.id = id;
+        div.className = 'flex gap-2 items-end';
+        div.innerHTML = `<div class="bg-gray-200 text-gray-800 p-3 rounded-2xl rounded-bl-none max-w-[80%] flex gap-1">
+            <div class="w-2 h-2 bg-gray-500 rounded-full animate-bounce"></div>
+            <div class="w-2 h-2 bg-gray-500 rounded-full animate-bounce" style="animation-delay: 0.2s"></div>
+            <div class="w-2 h-2 bg-gray-500 rounded-full animate-bounce" style="animation-delay: 0.4s"></div>
+        </div>`;
+        messagesDiv.appendChild(div);
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+</script>
+</body>
+</html>

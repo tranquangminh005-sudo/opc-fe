@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Đăng nhập Hệ thống SAP</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #e9ecef; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .login-box { background: white; padding: 40px; border-radius: 10px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); width: 320px; text-align: center; }
+        h2 { color: #343a40; margin-bottom: 20px; }
+        input { width: 100%; padding: 12px; margin: 10px 0; border: 1px solid #ced4da; border-radius: 5px; box-sizing: border-box; font-size: 15px; }
+        button { width: 100%; padding: 12px; margin-top: 15px; background-color: #0d6efd; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; font-weight: bold; transition: 0.3s; }
+        button:hover { background-color: #0b5ed7; }
+        #error-msg { color: #dc3545; font-size: 14px; margin-top: 15px; display: none; }
+    </style>
+</head>
+<body>
+    <div class="login-box">
+        <h2>ĐĂNG NHẬP SAP</h2>
+        <input type="text" id="username" placeholder="Tên đăng nhập (VD: opccnna002)">
+        <input type="password" id="password" placeholder="Mật khẩu">
+        <button onclick="login()">VÀO HỆ THỐNG</button>
+        <p id="error-msg"></p>
+    </div>
+
+    <script>
+        async function login() {
+            const user = document.getElementById('username').value;
+            const pass = document.getElementById('password').value;
+            
+            // Bắn User/Pass xuống cái hàm /api/login sếp vừa gõ lúc nãy
+            const response = await fetch('http://127.0.0.1:3000/api/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username: user, password: pass })
+            });
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                // Thành công: Nhét cái Thẻ (ID và Role) vào Bộ nhớ Trình duyệt (localStorage)
+                localStorage.setItem('employeeId', data.data.id);
+                localStorage.setItem('role', data.data.role);
+                localStorage.setItem('employeeName', data.data.name);
+                
+                // Mở cửa cho vào trang chính
+                window.location.href = 'home.html';
+            } else {
+                // Thất bại: Báo lỗi chữ đỏ
+                document.getElementById('error-msg').innerText = data.message;
+                document.getElementById('error-msg').style.display = 'block';
+            }
+        }
+    </script>
+</body>
+</html>
